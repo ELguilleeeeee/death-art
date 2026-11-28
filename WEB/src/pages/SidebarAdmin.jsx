@@ -1,5 +1,10 @@
+
 import "../styles/Sidebar.css";
 import { useNavigate } from "react-router-dom";
+import {
+  obtenerUsuario,
+  cerrarSesion
+} from "../services/auth";
 
 export default function SidebarAdmin({
   isOpen,
@@ -7,28 +12,39 @@ export default function SidebarAdmin({
   seccion,
   setSeccion
 }) {
-
   const navigate = useNavigate();
+  const usuario = obtenerUsuario();
 
-  const usuario = JSON.parse(
-    localStorage.getItem("usuario")
-  );
+  // Cambiar entre secciones del administrador
+  const cambiar = (nombre) => {
+    setSeccion(nombre);
+    closeSidebar();
+  };
 
-  const cerrarSesion = () => {
-
+  // Cerrar sesión
+  const salir = async () => {
     const confirmar = window.confirm(
       "¿Quieres cerrar la sesión actual?"
     );
 
     if (!confirmar) return;
 
-    localStorage.removeItem("usuario");
+    try {
+      await cerrarSesion();
+      closeSidebar();
+      navigate("/login", { replace: true });
+    } catch (error) {
+      console.error("Error al cerrar sesión:", error);
 
-    navigate("/login", { replace: true });
+      alert(
+        "No se pudo cerrar la sesión correctamente. Inténtalo nuevamente."
+      );
+    }
   };
 
   return (
     <>
+      {/* Fondo oscuro del menú */}
       {isOpen && (
         <div
           className="sidebar-overlay"
@@ -36,11 +52,7 @@ export default function SidebarAdmin({
         />
       )}
 
-      <div
-        className={`sidebar ${
-          isOpen ? "open" : ""
-        }`}
-      >
+      <div className={`sidebar ${isOpen ? "open" : ""}`}>
 
         <button
           className="close-btn"
@@ -49,9 +61,7 @@ export default function SidebarAdmin({
           ✕
         </button>
 
-        <h2>
-          Administrador
-        </h2>
+        <h2>Administrador</h2>
 
         <p
           style={{
@@ -60,72 +70,54 @@ export default function SidebarAdmin({
             marginBottom: "25px"
           }}
         >
-          {usuario?.nombre}
+          {usuario?.nombre || "Administrador"}
         </p>
 
         <button
           className="sidebar-item"
-          onClick={() => {
-            setSeccion("dashboard");
-            closeSidebar();
-          }}
+          onClick={() => cambiar("dashboard")}
         >
           🏠 Dashboard
         </button>
 
         <button
           className="sidebar-item"
-          onClick={() => {
-            setSeccion("artistas");
-            closeSidebar();
-          }}
+          onClick={() => cambiar("artistas")}
         >
           🎨 Solicitudes de Artistas
         </button>
 
         <button
           className="sidebar-item"
-          onClick={() => {
-            setSeccion("galeria");
-            closeSidebar();
-          }}
+          onClick={() => cambiar("galeria")}
         >
           🖼️ Galería del Mes
         </button>
 
         <button
           className="sidebar-item"
-          onClick={() => {
-            setSeccion("eventos");
-            closeSidebar();
-          }}
+          onClick={() => cambiar("eventos")}
         >
           📅 Eventos
         </button>
 
         <button
           className="sidebar-item"
-          onClick={() => {
-            setSeccion("usuarios");
-            closeSidebar();
-          }}
+          onClick={() => cambiar("usuarios")}
         >
           👥 Usuarios
         </button>
 
         <button
           className="sidebar-item"
-          onClick={() => {
-            setSeccion("configuracion");
-            closeSidebar();
-          }}
+          onClick={() => cambiar("configuracion")}
         >
           ⚙️ Configuración
         </button>
 
         <button
           className="logout-btn"
-          onClick={cerrarSesion}
+          onClick={salir}
         >
           🚪 Cerrar sesión
         </button>
