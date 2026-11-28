@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import "../../styles/UsuariosAdmin.css";
 
 export default function UsuariosAdmin() {
   const [usuarios, setUsuarios] = useState([]);
