@@ -1,172 +1,228 @@
-import "./../styles/PostCard.css";
+
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
+
+import "../styles/PostCard.css";
+
+const API = "https://death-art.onrender.com";
 
 export default function PostCard({ post }) {
   const navigate = useNavigate();
 
-  const enviarMensaje = async () => {
+  const [mostrarObra, setMostrarObra] = useState(false);
 
-    const usuario = JSON.parse(
-      localStorage.getItem("usuario")
-    );
+  // Obtener la imagen de la obra
+  const imagenObra = post.imagen
+    ? post.imagen.startsWith("http")
+      ? post.imagen
+      : `${API}/uploads/obras/${post.imagen}`
+    : "";
 
-    if (!usuario) {
+  // Obtener la foto del artista
+  const fotoArtista = post.foto
+    ? post.foto.startsWith("http")
+      ? post.foto
+      : `${API}/uploads/perfiles/${post.foto}`
+    : "/user.png";
 
-      alert("Debes iniciar sesión.");
+  // Abrir imagen en grande
+  const abrirObra = () => {
+    if (!imagenObra) return;
 
-      return;
+    setMostrarObra(true);
+  };
 
-    }
+  // Cerrar imagen
+  const cerrarObra = () => {
+    setMostrarObra(false);
+  };
 
-    if (usuario.id === post.artista_id) {
+  // Cerrar con ESC y bloquear scroll de fondo
+  useEffect(() => {
+    if (!mostrarObra) return;
 
-      alert("No puedes enviarte mensajes a ti mismo.");
+    const scrollAnterior = document.body.style.overflow;
 
-      return;
+    document.body.style.overflow = "hidden";
 
-    }
+    const manejarTecla = (event) => {
+      if (event.key === "Escape") {
+        cerrarObra();
+      }
+    };
 
-    try {
+    window.addEventListener("keydown", manejarTecla);
 
-      const response = await fetch(
+    return () => {
+      document.body.style.overflow = scrollAnterior;
 
-        "https://death-art.onrender.com/mensajes",
-
-        {
-
-          method: "POST",
-
-          headers: {
-
-            "Content-Type": "application/json"
-
-          },
-
-          body: JSON.stringify({
-
-            remitente_id: usuario.id,
-
-            receptor_id: post.artista_id,
-
-            mensaje:
-              `Hola ${post.nombre}, me interesa tu obra "${post.titulo}". ¿Podemos ponernos en contacto?`
-
-          })
-
-        }
-
+      window.removeEventListener(
+        "keydown",
+        manejarTecla
       );
+    };
+  }, [mostrarObra]);
 
-      const data = await response.json();
-
-      alert(data.message);
-
-    } catch (error) {
-
-      console.log(error);
-
-      alert("Error al enviar el mensaje.");
-
-    }
-
+  // Ir al chat con el artista
+  const contactarArtista = () => {
+    navigate(`/chat/${post.artista_id}`);
   };
 
   return (
+    <>
+      <div className="post-card">
 
-    <div className="post-card">
+        {/* INFORMACIÓN DEL ARTISTA */}
+        <div className="post-header">
 
-      <div className="post-header">
+          <div className="post-user">
 
-        <div className="post-user">
+            <img
+              className="avatar"
+              src={fotoArtista}
+              alt={post.nombre || "Artista"}
+            />
 
-          <img
-            className="avatar"
-            src={
-              post.foto
-                ? `https://death-art.onrender.com/uploads/perfiles/${post.foto}`
-                : "/user.png"
-            }
-            alt={post.nombre}
-          />
+            <div>
+              <h3>{post.nombre}</h3>
 
-          <div>
-
-            <h3>{post.nombre}</h3>
-
-            <span className="post-date">
-
-              {post.fecha}
-
-            </span>
+              <span className="post-date">
+                {post.fecha}
+              </span>
+            </div>
 
           </div>
 
         </div>
 
-      </div>
+        {/* IMAGEN DE LA OBRA */}
+        <div className="post-image-container">
 
-      <div className="post-image-container">
+          {imagenObra ? (
+            <img
+              className="post-image"
+              src={imagenObra}
+              alt={post.titulo}
+              loading="lazy"
+              onClick={abrirObra}
+              style={{ cursor: "zoom-in" }}
+            />
+          ) : (
+            <div className="post-sin-imagen">
+              Imagen no disponible
+            </div>
+          )}
 
-        <img
-          className="post-image"
-          src={
-  post.imagen?.startsWith("http")
-    ? post.imagen
-    : `https://death-art.onrender.com/uploads/obras/${post.imagen}`
-}
-          alt={post.titulo}
-        />
+          {imagenObra && (
+            <div className="post-overlay">
 
-        <div className="post-overlay">
+              <button
+                type="button"
+                onClick={abrirObra}
+              >
+                Ver Obra
+              </button>
 
-          <button>
+            </div>
+          )}
 
-            Ver Obra
+        </div>
 
+        {/* INFORMACIÓN DE LA PUBLICACIÓN */}
+        <div className="post-body">
+
+          <h2>{post.titulo}</h2>
+
+          <h4>{post.categoria}</h4>
+
+          <p>{post.descripcion}</p>
+
+        </div>
+
+        {/* ÚNICO BOTÓN: CONTACTAR */}
+        <div className="post-footer">
+
+          <button
+            type="button"
+            onClick={contactarArtista}
+          >
+            Contactar
           </button>
 
         </div>
 
       </div>
 
-      <div className="post-body">
+      {/* VISUALIZADOR DE OBRA EN GRANDE */}
+      {mostrarObra &&
+        createPortal(
+          <div
+            className="obra-visor-overlay"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) {
+                cerrarObra();
+              }
+            }}
+          >
 
-        <h2>{post.titulo}</h2>
+            <div
+              className="obra-visor-contenido"
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Visualización de ${post.titulo}`}
+            >
 
-        <h4> {post.categoria}</h4>
+              {/* BOTÓN PARA CERRAR */}
+              <button
+                type="button"
+                className="obra-visor-cerrar"
+                onClick={cerrarObra}
+                aria-label="Cerrar visualizador"
+              >
+                ✕
+              </button>
 
-        <p>{post.descripcion}</p>
+              {/* IMAGEN COMPLETA */}
+              <div className="obra-visor-imagen-container">
 
-      </div>
+                <img
+                  src={imagenObra}
+                  alt={post.titulo}
+                  className="obra-visor-imagen"
+                />
 
-      <div className="post-footer">
+              </div>
 
-        <button>
+              {/* DATOS DE LA OBRA */}
+              <div className="obra-visor-info">
 
-           Me gusta
+                <h2>{post.titulo}</h2>
 
-        </button>
+                <p className="obra-visor-artista">
+                  Por {post.nombre}
+                </p>
 
-        <button>
+                {post.categoria && (
+                  <span className="obra-visor-categoria">
+                    {post.categoria}
+                  </span>
+                )}
 
-           Comentarios
+                {post.descripcion && (
+                  <p className="obra-visor-descripcion">
+                    {post.descripcion}
+                  </p>
+                )}
 
-        </button>
+              </div>
 
-        <button
-onClick={()=>
-navigate(`/chat/${post.artista_id}`)
-}
->
+            </div>
 
- Contactar
-
-</button>
-
-      </div>
-
-    </div>
-
+          </div>,
+          document.body
+        )
+      }
+    </>
   );
-
 }

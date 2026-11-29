@@ -265,3 +265,209 @@
     }
 
 }
+
+/* ==========================================
+   DEATH-ART | VISUALIZADOR DE OBRAS
+========================================== */
+
+.obra-visor-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 30px;
+  box-sizing: border-box;
+
+  background: rgba(0, 0, 0, 0.94);
+  backdrop-filter: blur(12px);
+
+  animation: obraVisorAparecer 0.2s ease;
+}
+
+.obra-visor-contenido {
+  position: relative;
+
+  display: flex;
+  flex-direction: column;
+
+  width: min(100%, 1100px);
+  max-height: 94vh;
+  overflow-y: auto;
+
+  background: #151e2b;
+  border: 1px solid #4b5362;
+  border-top: 3px solid #d4af37;
+  border-radius: 14px;
+
+  box-shadow: 0 25px 80px rgba(0, 0, 0, 0.8);
+}
+
+/* IMAGEN PRINCIPAL */
+
+.obra-visor-imagen-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  min-height: 0;
+  padding: 20px;
+
+  background: #0b0e14;
+}
+
+.obra-visor-imagen {
+  display: block;
+
+  width: auto;
+  max-width: 100%;
+  max-height: 65vh;
+
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+/* INFORMACIÓN */
+
+.obra-visor-info {
+  padding: 22px 30px 28px;
+  color: #ffffff;
+}
+
+.obra-visor-info h2 {
+  margin: 0 0 8px;
+
+  color: #d4af37;
+  font-size: 25px;
+}
+
+.obra-visor-artista {
+  margin: 0 0 12px;
+
+  color: #b9c3d0;
+  font-size: 15px;
+}
+
+.obra-visor-categoria {
+  display: inline-block;
+
+  margin-bottom: 12px;
+  padding: 6px 12px;
+
+  color: #d4af37;
+  background: rgba(212, 175, 55, 0.12);
+
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  border-radius: 20px;
+
+  font-size: 12px;
+}
+
+.obra-visor-descripcion {
+  margin: 6px 0 0;
+
+  color: #e1e5eb;
+  font-size: 15px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* CERRAR VISUALIZADOR */
+
+.obra-visor-cerrar {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+
+  z-index: 10;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 42px;
+  height: 42px;
+  padding: 0;
+
+  color: #ffffff;
+  background: rgba(0, 0, 0, 0.75);
+
+  border: 1px solid #777;
+  border-radius: 50%;
+
+  font-size: 22px;
+  cursor: pointer;
+
+  transition: 0.2s;
+}
+
+.obra-visor-cerrar:hover {
+  color: #111111;
+  background: #d4af37;
+  border-color: #d4af37;
+}
+
+/* INTERACCIÓN CON LAS IMÁGENES */
+
+.post-image-container .post-image {
+  cursor: zoom-in;
+}
+
+.post-sin-imagen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  min-height: 250px;
+
+  color: #aeb9c8;
+  background: #111a27;
+}
+
+/* ANIMACIÓN */
+
+@keyframes obraVisorAparecer {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 768px) {
+  .obra-visor-overlay {
+    padding: 12px;
+  }
+
+  .obra-visor-contenido {
+    max-height: 96vh;
+  }
+
+  .obra-visor-imagen-container {
+    padding: 12px;
+  }
+
+  .obra-visor-imagen {
+    max-height: 58vh;
+  }
+
+  .obra-visor-info {
+    padding: 18px;
+  }
+
+  .obra-visor-info h2 {
+    font-size: 21px;
+  }
+
+  .obra-visor-cerrar {
+    top: 10px;
+    right: 10px;
+  }
+}
