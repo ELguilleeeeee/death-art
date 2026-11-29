@@ -2085,39 +2085,11 @@ app.delete(
 //artista CRUD
 
 /* ==========================================
-   ARTISTA - ADMINISTRAR SUS PROPIAS OBRAS
+   CRUD DE OBRAS DEL ARTISTA
+   EDITAR Y ELIMINAR
 ========================================== */
 
-// Consultar mis obras usando la sesión activa
-app.get(
-  "/artista/mis-obras",
-  autenticar,
-  permitirRoles("artista"),
-  async (req, res) => {
-    try {
-      const artistaId = Number(req.usuario.id);
-
-      const obras = await consulta(
-        `SELECT id, titulo, descripcion, categoria,
-                imagen, fecha_publicacion
-         FROM obras
-         WHERE artista_id = ?
-         ORDER BY fecha_publicacion DESC, id DESC`,
-        [artistaId]
-      );
-
-      res.set("Cache-Control", "no-store");
-      return res.json(obras);
-    } catch (error) {
-      console.error("Error consultando mis obras:", error);
-      return res.status(500).json({
-        message: "No se pudieron consultar tus obras"
-      });
-    }
-  }
-);
-
-// Editar una obra propia
+// EDITAR UNA OBRA
 app.put(
   "/artista/obras/:id",
   validarOrigen,
@@ -2128,6 +2100,7 @@ app.put(
     try {
       const obraId = Number(req.params.id);
       const artistaId = Number(req.usuario.id);
+
       const { titulo, descripcion, categoria } = req.body;
 
       if (!Number.isSafeInteger(obraId) || obraId <= 0) {
@@ -2140,47 +2113,51 @@ app.put(
         typeof titulo !== "string" ||
         !titulo.trim() ||
         titulo.trim().length > 150 ||
-        typeof descripcion !== "string" ||
-        descripcion.length > 5000 ||
         typeof categoria !== "string" ||
         !categoria.trim() ||
-        categoria.trim().length > 100
+        categoria.trim().length > 100 ||
+        typeof descripcion !== "string" ||
+        descripcion.length > 5000
       ) {
         return res.status(400).json({
-          message: "Revisa el título, descripción y categoría"
+          message: "Verifica los datos de la obra"
         });
       }
 
-      // Comprobar que la obra pertenece al artista
-      const existentes = await consulta(
-        `SELECT id, imagen
+      // Verificar que la obra sea del artista autenticado
+      const obras = await consulta(
+        `SELECT id
          FROM obras
          WHERE id = ? AND artista_id = ?
          LIMIT 1`,
         [obraId, artistaId]
       );
 
-      if (!existentes.length) {
+      if (obras.length === 0) {
         return res.status(404).json({
-          message: "Obra no encontrada en tu cuenta"
+          message: "Esta obra no pertenece a tu cuenta o no existe"
         });
       }
 
       let imagenNueva = null;
 
+      // La imagen es opcional al editar
       if (req.file) {
-        if (
-          !["image/jpeg", "image/png", "image/webp"]
-            .includes(req.file.mimetype)
-        ) {
+        const tiposPermitidos = [
+          "image/jpeg",
+          "image/png",
+          "image/webp"
+        ];
+
+        if (!tiposPermitidos.includes(req.file.mimetype)) {
           return res.status(400).json({
-            message: "La imagen debe ser JPG, PNG o WebP"
+            message: "Solo se permiten imágenes JPG, PNG o WebP"
           });
         }
 
         if (req.file.size > 5 * 1024 * 1024) {
           return res.status(400).json({
-            message: "La imagen no debe superar 5 MB"
+            message: "La imagen no puede superar 5 MB"
           });
         }
 
@@ -2192,12 +2169,6 @@ app.put(
         imagenNueva = resultado.secure_url;
       }
 
-      const parametros = [
-        titulo.trim(),
-        descripcion.trim(),
-        categoria.trim()
-      ];
-
       let sql = `
         UPDATE obras
         SET titulo = ?,
@@ -2205,19 +2176,25 @@ app.put(
             categoria = ?
       `;
 
+      const valores = [
+        titulo.trim(),
+        descripcion.trim(),
+        categoria.trim()
+      ];
+
       if (imagenNueva) {
-        sql += `, imagen = ?`;
-        parametros.push(imagenNueva);
+        sql += ", imagen = ?";
+        valores.push(imagenNueva);
       }
 
-      sql += ` WHERE id = ? AND artista_id = ?`;
-      parametros.push(obraId, artistaId);
+      sql += " WHERE id = ? AND artista_id = ?";
+      valores.push(obraId, artistaId);
 
-      const resultado = await consulta(sql, parametros);
+      const resultado = await consulta(sql, valores);
 
       if (resultado.affectedRows === 0) {
         return res.status(404).json({
-          message: "No se encontró la obra"
+          message: "Obra no encontrada"
         });
       }
 
@@ -2227,6 +2204,7 @@ app.put(
 
     } catch (error) {
       console.error("Error al editar obra:", error);
+
       return res.status(500).json({
         message: "No se pudo actualizar la obra"
       });
@@ -2234,7 +2212,8 @@ app.put(
   }
 );
 
-// Eliminar una obra propia
+
+// ELIMINAR UNA OBRA
 app.delete(
   "/artista/obras/:id",
   validarOrigen,

@@ -6,29 +6,32 @@ import Sidebar from "../components/Sidebar";
 import Footer from "../components/Footer";
 import ModalNuevaObra from "../components/ModalNuevaObra";
 
+import { obtenerUsuario } from "../services/auth";
+
 import "../styles/Home.css";
 import "../styles/MisObras.css";
 import "../styles/EditarObra.css";
 
 const API = "/api";
 
-function obtenerImagen(imagen) {
+// Obtener la URL de la imagen
+function imagenObra(imagen) {
   if (!imagen) return "";
 
-  if (/^https?:\/\//i.test(imagen)) {
+  if (imagen.startsWith("http")) {
     return imagen;
   }
 
   return `https://death-art.onrender.com/uploads/obras/${imagen}`;
 }
 
-async function leerRespuesta(respuesta) {
+// Interpretar correctamente errores del backend
+async function procesarRespuesta(respuesta) {
   const datos = await respuesta.json().catch(() => ({}));
 
   if (!respuesta.ok) {
     throw new Error(
-      datos.message ||
-      `Error del servidor (${respuesta.status})`
+      datos.message || `Error HTTP ${respuesta.status}`
     );
   }
 
@@ -36,7 +39,11 @@ async function leerRespuesta(respuesta) {
 }
 
 export default function MisObras() {
+  const usuario = obtenerUsuario();
+  const artistaId = usuario?.id;
+
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
   const [obras, setObras] = useState([]);
   const [mostrarModal, setMostrarModal] = useState(false);
 
@@ -46,42 +53,58 @@ export default function MisObras() {
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [eliminandoId, setEliminandoId] = useState(null);
+
   const [error, setError] = useState("");
   const [aviso, setAviso] = useState("");
+
+  // =====================================
+  // CONSULTAR OBRAS DEL ARTISTA
+  // Se conserva la ruta original
+  // =====================================
 
   const obtenerObras = useCallback(async () => {
     setCargando(true);
     setError("");
 
     try {
+      if (!artistaId) {
+        throw new Error("No se encontró el ID del artista");
+      }
+
       const respuesta = await fetch(
-        `${API}/artista/mis-obras`,
+        `${API}/obras-artista/${artistaId}`,
         {
           credentials: "same-origin",
           cache: "no-store"
         }
       );
 
-      const datos = await leerRespuesta(respuesta);
+      const datos = await procesarRespuesta(respuesta);
 
       if (!Array.isArray(datos)) {
         throw new Error("Respuesta de obras inválida");
       }
 
       setObras(datos);
+
     } catch (err) {
-      console.error("Error cargando obras:", err);
+      console.error("Error consultando obras:", err);
       setError(err.message);
+
     } finally {
       setCargando(false);
     }
-  }, []);
+  }, [artistaId]);
 
   useEffect(() => {
     obtenerObras();
   }, [obtenerObras]);
 
-  const abrirEdicion = (obra) => {
+  // =====================================
+  // ABRIR VENTANA DE EDICIÓN
+  // =====================================
+
+  const abrirEditar = (obra) => {
     setEditando({
       id: obra.id,
       titulo: obra.titulo || "",
@@ -94,12 +117,16 @@ export default function MisObras() {
     setAviso("");
   };
 
-  const cerrarEdicion = () => {
+  const cerrarEditar = () => {
     if (guardando) return;
 
     setEditando(null);
     setImagenNueva(null);
   };
+
+  // =====================================
+  // GUARDAR CAMBIOS DE UNA OBRA
+  // =====================================
 
   const guardarEdicion = async (e) => {
     e.preventDefault();
@@ -107,23 +134,23 @@ export default function MisObras() {
     if (!editando || guardando) return;
 
     if (!editando.titulo.trim()) {
-      alert("Escribe el título de la obra.");
+      alert("El título es obligatorio.");
       return;
     }
 
     if (!editando.categoria.trim()) {
-      alert("Escribe la categoría de la obra.");
+      alert("La categoría es obligatoria.");
       return;
     }
 
     if (imagenNueva) {
-      const tipos = [
+      const permitidos = [
         "image/jpeg",
         "image/png",
         "image/webp"
       ];
 
-      if (!tipos.includes(imagenNueva.type)) {
+      if (!permitidos.includes(imagenNueva.type)) {
         alert("Selecciona una imagen JPG, PNG o WebP.");
         return;
       }
@@ -136,9 +163,15 @@ export default function MisObras() {
 
     const formulario = new FormData();
 
-    formulario.append("titulo", editando.titulo);
-    formulario.append("descripcion", editando.descripcion);
-    formulario.append("categoria", editando.categoria);
+    formulario.append("titulo", editando.titulo.trim());
+    formulario.append(
+      "descripcion",
+      editando.descripcion
+    );
+    formulario.append(
+      "categoria",
+      editando.categoria.trim()
+    );
 
     if (imagenNueva) {
       formulario.append("imagen", imagenNueva);
@@ -157,7 +190,7 @@ export default function MisObras() {
         }
       );
 
-      const datos = await leerRespuesta(respuesta);
+      const datos = await procesarRespuesta(respuesta);
 
       setEditando(null);
       setImagenNueva(null);
@@ -167,20 +200,26 @@ export default function MisObras() {
       setAviso(
         datos.message || "Obra actualizada correctamente"
       );
+
     } catch (err) {
-      console.error("Error actualizando obra:", err);
+      console.error("Error editando obra:", err);
       alert(err.message);
+
     } finally {
       setGuardando(false);
     }
   };
 
+  // =====================================
+  // ELIMINAR UNA OBRA
+  // =====================================
+
   const eliminarObra = async (obra) => {
     if (eliminandoId !== null) return;
 
     const confirmar = window.confirm(
-      `¿Estás seguro de eliminar "${obra.titulo}"?\n\n` +
-      "Esta acción eliminará la publicación de Death-Art."
+      `¿Seguro que quieres eliminar "${obra.titulo}"?\n\n` +
+      "La publicación se eliminará de Death-Art."
     );
 
     if (!confirmar) return;
@@ -197,18 +236,22 @@ export default function MisObras() {
         }
       );
 
-      const datos = await leerRespuesta(respuesta);
+      const datos = await procesarRespuesta(respuesta);
 
       setObras((anteriores) =>
-        anteriores.filter((item) => item.id !== obra.id)
+        anteriores.filter(
+          (item) => item.id !== obra.id
+        )
       );
 
       setAviso(
         datos.message || "Obra eliminada correctamente"
       );
+
     } catch (err) {
       console.error("Error eliminando obra:", err);
       alert(err.message);
+
     } finally {
       setEliminandoId(null);
     }
@@ -231,7 +274,9 @@ export default function MisObras() {
         <div className="mis-obras-header">
           <div>
             <h1>🎨 Mis Obras</h1>
-            <p>Administra todas tus publicaciones.</p>
+            <p>
+              Administra todas tus publicaciones.
+            </p>
           </div>
 
           <button
@@ -268,67 +313,84 @@ export default function MisObras() {
           </div>
         )}
 
-        {!cargando && !error && obras.length === 0 && (
-          <div className="sin-obras">
-            <h2>Aún no has publicado ninguna obra.</h2>
+        {!cargando &&
+          !error &&
+          obras.length === 0 && (
+            <div className="sin-obras">
+              <h2>
+                Aún no has publicado ninguna obra.
+              </h2>
 
-            <p>
-              Comienza compartiendo tu primer
-              trabajo artístico.
-            </p>
-          </div>
-        )}
+              <p>
+                Comienza compartiendo tu primer
+                trabajo artístico.
+              </p>
+            </div>
+          )}
 
-        {!cargando && !error && obras.length > 0 && (
-          <div className="obras-grid">
-            {obras.map((obra) => (
-              <article
-                className="obra-card"
-                key={obra.id}
-              >
-                {obra.imagen ? (
-                  <img
-                    src={obtenerImagen(obra.imagen)}
-                    alt={obra.titulo}
-                  />
-                ) : (
-                  <div className="obra-sin-imagen">
-                    Sin imagen
-                  </div>
-                )}
+        {!cargando &&
+          !error &&
+          obras.length > 0 && (
+            <div className="obras-grid">
 
-                <div className="obra-info">
-                  <h3>{obra.titulo}</h3>
+              {obras.map((obra) => (
+                <div
+                  className="obra-card"
+                  key={obra.id}
+                >
 
-                  <p>{obra.categoria}</p>
+                  {obra.imagen ? (
+                    <img
+                      src={imagenObra(obra.imagen)}
+                      alt={obra.titulo}
+                    />
+                  ) : (
+                    <div className="obra-sin-imagen">
+                      Sin imagen
+                    </div>
+                  )}
 
-                  <div className="botones">
-                    <button
-                      type="button"
-                      className="editar"
-                      onClick={() => abrirEdicion(obra)}
-                    >
-                      ✏️ Editar
-                    </button>
+                  <div className="obra-info">
+                    <h3>{obra.titulo}</h3>
 
-                    <button
-                      type="button"
-                      className="eliminar"
-                      disabled={eliminandoId === obra.id}
-                      onClick={() => eliminarObra(obra)}
-                    >
-                      {eliminandoId === obra.id
-                        ? "Eliminando..."
-                        : "🗑 Eliminar"}
-                    </button>
+                    <p>{obra.categoria}</p>
+
+                    <div className="botones">
+
+                      <button
+                        type="button"
+                        className="editar"
+                        onClick={() => abrirEditar(obra)}
+                      >
+                        ✏️ Editar
+                      </button>
+
+                      <button
+                        type="button"
+                        className="eliminar"
+                        disabled={
+                          eliminandoId === obra.id
+                        }
+                        onClick={() =>
+                          eliminarObra(obra)
+                        }
+                      >
+                        {eliminandoId === obra.id
+                          ? "Eliminando..."
+                          : "🗑 Eliminar"}
+                      </button>
+
+                    </div>
                   </div>
                 </div>
-              </article>
-            ))}
-          </div>
-        )}
+              ))}
+
+            </div>
+          )}
+
       </main>
 
+      {/* MODAL PARA PUBLICAR */}
       {mostrarModal && (
         <ModalNuevaObra
           cerrar={() => setMostrarModal(false)}
@@ -336,12 +398,15 @@ export default function MisObras() {
         />
       )}
 
+      {/* MODAL PARA EDITAR */}
       {editando && (
         <div className="editar-obra-overlay">
+
           <form
             className="editar-obra-modal"
             onSubmit={guardarEdicion}
           >
+
             <h2>Editar Obra</h2>
 
             <p className="editar-obra-subtitulo">
@@ -351,19 +416,20 @@ export default function MisObras() {
             {editando.imagen && (
               <img
                 className="editar-obra-preview"
-                src={obtenerImagen(editando.imagen)}
+                src={imagenObra(editando.imagen)}
                 alt="Imagen actual de la obra"
               />
             )}
 
-            <label htmlFor="editar-obra-titulo">
+            <label htmlFor="titulo-editar">
               Título
             </label>
+
             <input
-              id="editar-obra-titulo"
+              id="titulo-editar"
               type="text"
-              maxLength={150}
               required
+              maxLength={150}
               value={editando.titulo}
               onChange={(e) =>
                 setEditando({
@@ -373,14 +439,15 @@ export default function MisObras() {
               }
             />
 
-            <label htmlFor="editar-obra-categoria">
+            <label htmlFor="categoria-editar">
               Categoría
             </label>
+
             <input
-              id="editar-obra-categoria"
+              id="categoria-editar"
               type="text"
-              maxLength={100}
               required
+              maxLength={100}
               value={editando.categoria}
               onChange={(e) =>
                 setEditando({
@@ -390,11 +457,12 @@ export default function MisObras() {
               }
             />
 
-            <label htmlFor="editar-obra-descripcion">
+            <label htmlFor="descripcion-editar">
               Descripción
             </label>
+
             <textarea
-              id="editar-obra-descripcion"
+              id="descripcion-editar"
               rows={5}
               maxLength={5000}
               value={editando.descripcion}
@@ -406,30 +474,34 @@ export default function MisObras() {
               }
             />
 
-            <label htmlFor="editar-obra-imagen">
+            <label htmlFor="imagen-editar">
               Cambiar imagen (opcional)
             </label>
+
             <input
-              id="editar-obra-imagen"
+              id="imagen-editar"
               type="file"
               accept="image/jpeg,image/png,image/webp"
               onChange={(e) =>
-                setImagenNueva(e.target.files?.[0] || null)
+                setImagenNueva(
+                  e.target.files?.[0] || null
+                )
               }
             />
 
             {imagenNueva && (
               <p className="editar-obra-archivo">
-                Nueva imagen: {imagenNueva.name}
+                Imagen seleccionada: {imagenNueva.name}
               </p>
             )}
 
             <div className="editar-obra-acciones">
+
               <button
                 type="button"
                 className="cancelar"
                 disabled={guardando}
-                onClick={cerrarEdicion}
+                onClick={cerrarEditar}
               >
                 Cancelar
               </button>
@@ -443,7 +515,9 @@ export default function MisObras() {
                   ? "Guardando..."
                   : "Guardar cambios"}
               </button>
+
             </div>
+
           </form>
         </div>
       )}
