@@ -1484,6 +1484,60 @@ app.get("/mensajes/:id", (req, res) => {
 
 });
 
+
+
+
+/* ==========================================
+   PERFIL DEL ARTISTA - SOLO LECTURA
+========================================== */
+
+app.get(
+  "/artista/mi-perfil",
+  autenticar,
+  permitirRoles("artista"),
+  async (req, res) => {
+    try {
+      const artistaId = Number(req.usuario.id);
+
+      const usuarios = await consulta(
+        `SELECT
+          id,
+          nombre,
+          correo,
+          tipo,
+          estado,
+          foto
+         FROM usuarios
+         WHERE id = ?
+         AND tipo = 'artista'
+         LIMIT 1`,
+        [artistaId]
+      );
+
+      if (usuarios.length === 0) {
+        return res.status(404).json({
+          message: "Perfil no encontrado"
+        });
+      }
+
+      res.set("Cache-Control", "no-store");
+
+      return res.status(200).json(usuarios[0]);
+
+    } catch (error) {
+      console.error(
+        "Error consultando perfil del artista:",
+        error
+      );
+
+      return res.status(500).json({
+        message: "No se pudo consultar el perfil"
+      });
+    }
+  }
+);
+
+
 app.get("/artista/:id", (req, res) => {
 
   const { id } = req.params;
@@ -2265,6 +2319,9 @@ app.delete(
     }
   }
 );
+
+
+//PERFIL artista
 
 
 
