@@ -1,6 +1,7 @@
 
 import "../styles/Sidebar.css";
 
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import {
@@ -16,7 +17,9 @@ export default function Sidebar({
   const navigate = useNavigate();
   const usuario = obtenerUsuario();
 
-  // Ruta inicial según el rol
+  const [cerrando, setCerrando] = useState(false);
+
+  // Ruta de inicio según el tipo de cuenta
   const rutaInicio =
     usuario?.tipo === "artista"
       ? "/home-artista"
@@ -24,7 +27,7 @@ export default function Sidebar({
         ? "/home-admin"
         : "/home";
 
-  // Mostrar perfil de solo lectura
+  // Mostrar perfil
   const mostrarPerfil = () => {
     closeSidebar();
 
@@ -37,13 +40,17 @@ export default function Sidebar({
     }
   };
 
-  // Cerrar la sesión
+  // Cerrar sesión
   const salir = async () => {
+    if (cerrando) return;
+
     const confirmar = window.confirm(
       "¿Quieres cerrar la sesión actual?"
     );
 
     if (!confirmar) return;
+
+    setCerrando(true);
 
     try {
       await cerrarSesion();
@@ -63,12 +70,15 @@ export default function Sidebar({
       alert(
         "No se pudo cerrar la sesión en el servidor."
       );
+
+    } finally {
+      setCerrando(false);
     }
   };
 
   return (
     <>
-      {/* Fondo oscuro del menú */}
+      {/* FONDO OSCURO */}
       {isOpen && (
         <div
           className="sidebar-overlay"
@@ -76,9 +86,9 @@ export default function Sidebar({
         />
       )}
 
+      {/* MENÚ LATERAL */}
       <div className={`sidebar ${isOpen ? "open" : ""}`}>
 
-        {/* Cerrar menú */}
         <button
           type="button"
           className="close-btn"
@@ -101,7 +111,7 @@ export default function Sidebar({
           Inicio
         </Link>
 
-        {/* PERFIL */}
+        {/* MI PERFIL */}
         <button
           type="button"
           className="sidebar-item"
@@ -109,6 +119,17 @@ export default function Sidebar({
         >
           Mi Perfil
         </button>
+
+        {/* MENSAJES DEL USUARIO NORMAL */}
+        {usuario?.tipo === "usuario" && (
+          <Link
+            className="sidebar-item"
+            to="/mensajes-usuario"
+            onClick={closeSidebar}
+          >
+            Mensajes
+          </Link>
+        )}
 
         {/* OPCIONES PARA ARTISTA */}
         {usuario?.tipo === "artista" && (
@@ -157,8 +178,11 @@ export default function Sidebar({
           type="button"
           className="logout-btn"
           onClick={salir}
+          disabled={cerrando}
         >
-          Cerrar Sesión
+          {cerrando
+            ? "Cerrando sesión..."
+            : "Cerrar Sesión"}
         </button>
 
       </div>
