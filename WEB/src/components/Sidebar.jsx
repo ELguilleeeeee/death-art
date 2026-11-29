@@ -2,13 +2,21 @@
 import "../styles/Sidebar.css";
 
 import { Link, useNavigate } from "react-router-dom";
-import { obtenerUsuario, cerrarSesion } from "../services/auth";
 
-export default function Sidebar({ isOpen, closeSidebar }) {
+import {
+  obtenerUsuario,
+  cerrarSesion
+} from "../services/auth";
+
+export default function Sidebar({
+  isOpen,
+  closeSidebar,
+  abrirPerfil
+}) {
   const navigate = useNavigate();
   const usuario = obtenerUsuario();
 
-  // Inicio correcto para cada tipo de usuario
+  // Ruta inicial según el rol
   const rutaInicio =
     usuario?.tipo === "artista"
       ? "/home-artista"
@@ -16,19 +24,41 @@ export default function Sidebar({ isOpen, closeSidebar }) {
         ? "/home-admin"
         : "/home";
 
-  const salir = async () => {
-    if (!window.confirm("¿Quieres cerrar la sesión actual?")) {
-      return;
+  // Mostrar perfil de solo lectura
+  const mostrarPerfil = () => {
+    closeSidebar();
+
+    if (typeof abrirPerfil === "function") {
+      abrirPerfil();
+    } else if (usuario?.tipo === "artista") {
+      navigate("/home-artista");
+    } else {
+      navigate("/perfil");
     }
+  };
+
+  // Cerrar la sesión
+  const salir = async () => {
+    const confirmar = window.confirm(
+      "¿Quieres cerrar la sesión actual?"
+    );
+
+    if (!confirmar) return;
 
     try {
       await cerrarSesion();
 
       closeSidebar();
-      navigate("/login", { replace: true });
+
+      navigate("/login", {
+        replace: true
+      });
 
     } catch (error) {
-      console.error("Error cerrando sesión:", error);
+      console.error(
+        "Error al cerrar sesión:",
+        error
+      );
 
       alert(
         "No se pudo cerrar la sesión en el servidor."
@@ -38,6 +68,7 @@ export default function Sidebar({ isOpen, closeSidebar }) {
 
   return (
     <>
+      {/* Fondo oscuro del menú */}
       {isOpen && (
         <div
           className="sidebar-overlay"
@@ -47,6 +78,7 @@ export default function Sidebar({ isOpen, closeSidebar }) {
 
       <div className={`sidebar ${isOpen ? "open" : ""}`}>
 
+        {/* Cerrar menú */}
         <button
           type="button"
           className="close-btn"
@@ -56,8 +88,11 @@ export default function Sidebar({ isOpen, closeSidebar }) {
           ✕
         </button>
 
-        <h2>Hola, {usuario?.nombre || "Usuario"}</h2>
+        <h2>
+          Hola, {usuario?.nombre || "Usuario"}
+        </h2>
 
+        {/* INICIO */}
         <Link
           className="sidebar-item"
           to={rutaInicio}
@@ -66,22 +101,16 @@ export default function Sidebar({ isOpen, closeSidebar }) {
           Inicio
         </Link>
 
-        <Link
+        {/* PERFIL */}
+        <button
+          type="button"
           className="sidebar-item"
-          to="/perfil"
-          onClick={closeSidebar}
+          onClick={mostrarPerfil}
         >
           Mi Perfil
-        </Link>
+        </button>
 
-        <Link
-          className="sidebar-item"
-          to="/eventos"
-          onClick={closeSidebar}
-        >
-          Artistas
-        </Link>
-
+        {/* OPCIONES PARA ARTISTA */}
         {usuario?.tipo === "artista" && (
           <>
             <Link
@@ -102,16 +131,28 @@ export default function Sidebar({ isOpen, closeSidebar }) {
           </>
         )}
 
+        {/* OPCIONES EXCLUSIVAS PARA ADMIN */}
         {usuario?.tipo === "admin" && (
-          <Link
-            className="sidebar-item"
-            to="/home-admin"
-            onClick={closeSidebar}
-          >
-            Administración
-          </Link>
+          <>
+            <Link
+              className="sidebar-item"
+              to="/home-admin"
+              onClick={closeSidebar}
+            >
+              Administración
+            </Link>
+
+            <Link
+              className="sidebar-item"
+              to="/eventos"
+              onClick={closeSidebar}
+            >
+              Artistas
+            </Link>
+          </>
         )}
 
+        {/* CERRAR SESIÓN */}
         <button
           type="button"
           className="logout-btn"
