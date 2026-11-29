@@ -28,17 +28,29 @@ export default function Sidebar({
         : "/home";
 
   // Mostrar perfil
+  
+  // Abrir el perfil correspondiente a cada cuenta
   const mostrarPerfil = () => {
     closeSidebar();
 
+    if (usuario?.tipo === "usuario") {
+      navigate("/perfil-usuario");
+      return;
+    }
+
     if (typeof abrirPerfil === "function") {
       abrirPerfil();
-    } else if (usuario?.tipo === "artista") {
-      navigate("/home-artista");
-    } else {
-      navigate("/perfil");
+      return;
     }
+
+    if (usuario?.tipo === "artista") {
+      navigate("/home-artista");
+      return;
+    }
+
+    navigate("/perfil");
   };
+
 
   // Cerrar sesión
   const salir = async () => {

@@ -2604,6 +2604,56 @@ app.post(
 
 
 
+/* ==========================================
+   PERFIL DEL USUARIO - SOLO LECTURA
+========================================== */
+
+app.get(
+  "/usuario/mi-perfil",
+  autenticar,
+  permitirRoles("usuario"),
+  async (req, res) => {
+    try {
+      const usuarioId = Number(req.usuario.id);
+
+      const usuarios = await consulta(
+        `SELECT
+           id,
+           nombre,
+           correo,
+           tipo,
+           estado,
+           foto
+         FROM usuarios
+         WHERE id = ?
+           AND tipo = 'usuario'
+         LIMIT 1`,
+        [usuarioId]
+      );
+
+      if (usuarios.length === 0) {
+        return res.status(404).json({
+          message: "Perfil no encontrado"
+        });
+      }
+
+      res.set("Cache-Control", "no-store");
+
+      return res.status(200).json(usuarios[0]);
+
+    } catch (error) {
+      console.error(
+        "Error consultando perfil del usuario:",
+        error
+      );
+
+      return res.status(500).json({
+        message: "No se pudo consultar el perfil"
+      });
+    }
+  }
+);
+
 
 
 

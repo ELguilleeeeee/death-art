@@ -9,6 +9,7 @@ import { obtenerUsuario } from "../services/auth";
 
 import "../styles/Home.css";
 import "../styles/MensajesUsuario.css";
+import { useLocation } from "react-router-dom";
 
 async function procesarRespuesta(respuesta) {
   const datos = await respuesta.json().catch(() => ({}));
@@ -25,6 +26,7 @@ async function procesarRespuesta(respuesta) {
 export default function MensajesUsuario() {
   const usuario = obtenerUsuario();
   const miId = Number(usuario?.id);
+  const location = useLocation();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -91,6 +93,22 @@ export default function MensajesUsuario() {
   useEffect(() => {
     cargarDatos(true);
   }, [cargarDatos]);
+
+  // Seleccionar automáticamente al artista
+  // desde el botón Contactar de una obra
+  useEffect(() => {
+    const idRecibido = Number(location.state?.artistaId);
+
+    if (
+      Number.isSafeInteger(idRecibido) &&
+      idRecibido > 0 &&
+      idRecibido !== miId
+    ) {
+      setArtistaId(idRecibido);
+      setTexto("");
+      setAviso("");
+    }
+  }, [location.state, miId]);
 
   // Identificar conversaciones existentes
   const contactos = useMemo(() => {

@@ -65,9 +65,26 @@ export default function PostCard({ post }) {
   }, [mostrarObra]);
 
   // Ir al chat con el artista
+  
+  // Abrir directamente la conversación
+  // con el artista de la obra seleccionada
   const contactarArtista = () => {
-    navigate(`/chat/${post.artista_id}`);
+    const artistaId = Number(post.artista_id);
+
+    if (!Number.isSafeInteger(artistaId) || artistaId <= 0) {
+      alert("No se pudo identificar al artista.");
+      return;
+    }
+
+    navigate("/mensajes-usuario", {
+      state: {
+        artistaId,
+        artistaNombre: post.nombre,
+        obraTitulo: post.titulo
+      }
+    });
   };
+
 
   return (
     <>
