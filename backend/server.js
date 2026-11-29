@@ -2082,6 +2082,212 @@ app.delete(
   }
 );
 
+//artista CRUD
+
+/* ==========================================
+   ARTISTA - ADMINISTRAR SUS PROPIAS OBRAS
+========================================== */
+
+// Consultar mis obras usando la sesión activa
+app.get(
+  "/artista/mis-obras",
+  autenticar,
+  permitirRoles("artista"),
+  async (req, res) => {
+    try {
+      const artistaId = Number(req.usuario.id);
+
+      const obras = await consulta(
+        `SELECT id, titulo, descripcion, categoria,
+                imagen, fecha_publicacion
+         FROM obras
+         WHERE artista_id = ?
+         ORDER BY fecha_publicacion DESC, id DESC`,
+        [artistaId]
+      );
+
+      res.set("Cache-Control", "no-store");
+      return res.json(obras);
+    } catch (error) {
+      console.error("Error consultando mis obras:", error);
+      return res.status(500).json({
+        message: "No se pudieron consultar tus obras"
+      });
+    }
+  }
+);
+
+// Editar una obra propia
+app.put(
+  "/artista/obras/:id",
+  validarOrigen,
+  autenticar,
+  permitirRoles("artista"),
+  uploadObra.single("imagen"),
+  async (req, res) => {
+    try {
+      const obraId = Number(req.params.id);
+      const artistaId = Number(req.usuario.id);
+      const { titulo, descripcion, categoria } = req.body;
+
+      if (!Number.isSafeInteger(obraId) || obraId <= 0) {
+        return res.status(400).json({
+          message: "ID de obra inválido"
+        });
+      }
+
+      if (
+        typeof titulo !== "string" ||
+        !titulo.trim() ||
+        titulo.trim().length > 150 ||
+        typeof descripcion !== "string" ||
+        descripcion.length > 5000 ||
+        typeof categoria !== "string" ||
+        !categoria.trim() ||
+        categoria.trim().length > 100
+      ) {
+        return res.status(400).json({
+          message: "Revisa el título, descripción y categoría"
+        });
+      }
+
+      // Comprobar que la obra pertenece al artista
+      const existentes = await consulta(
+        `SELECT id, imagen
+         FROM obras
+         WHERE id = ? AND artista_id = ?
+         LIMIT 1`,
+        [obraId, artistaId]
+      );
+
+      if (!existentes.length) {
+        return res.status(404).json({
+          message: "Obra no encontrada en tu cuenta"
+        });
+      }
+
+      let imagenNueva = null;
+
+      if (req.file) {
+        if (
+          !["image/jpeg", "image/png", "image/webp"]
+            .includes(req.file.mimetype)
+        ) {
+          return res.status(400).json({
+            message: "La imagen debe ser JPG, PNG o WebP"
+          });
+        }
+
+        if (req.file.size > 5 * 1024 * 1024) {
+          return res.status(400).json({
+            message: "La imagen no debe superar 5 MB"
+          });
+        }
+
+        const resultado = await subirACloudinary(
+          req.file.buffer,
+          "death-art/obras"
+        );
+
+        imagenNueva = resultado.secure_url;
+      }
+
+      const parametros = [
+        titulo.trim(),
+        descripcion.trim(),
+        categoria.trim()
+      ];
+
+      let sql = `
+        UPDATE obras
+        SET titulo = ?,
+            descripcion = ?,
+            categoria = ?
+      `;
+
+      if (imagenNueva) {
+        sql += `, imagen = ?`;
+        parametros.push(imagenNueva);
+      }
+
+      sql += ` WHERE id = ? AND artista_id = ?`;
+      parametros.push(obraId, artistaId);
+
+      const resultado = await consulta(sql, parametros);
+
+      if (resultado.affectedRows === 0) {
+        return res.status(404).json({
+          message: "No se encontró la obra"
+        });
+      }
+
+      return res.json({
+        message: "Obra actualizada correctamente"
+      });
+
+    } catch (error) {
+      console.error("Error al editar obra:", error);
+      return res.status(500).json({
+        message: "No se pudo actualizar la obra"
+      });
+    }
+  }
+);
+
+// Eliminar una obra propia
+app.delete(
+  "/artista/obras/:id",
+  validarOrigen,
+  autenticar,
+  permitirRoles("artista"),
+  async (req, res) => {
+    try {
+      const obraId = Number(req.params.id);
+      const artistaId = Number(req.usuario.id);
+
+      if (!Number.isSafeInteger(obraId) || obraId <= 0) {
+        return res.status(400).json({
+          message: "ID de obra inválido"
+        });
+      }
+
+      const resultado = await consulta(
+        `DELETE FROM obras
+         WHERE id = ? AND artista_id = ?`,
+        [obraId, artistaId]
+      );
+
+      if (resultado.affectedRows === 0) {
+        return res.status(404).json({
+          message: "Obra no encontrada en tu cuenta"
+        });
+      }
+
+      return res.json({
+        message: "Obra eliminada correctamente"
+      });
+
+    } catch (error) {
+      console.error("Error al eliminar obra:", error);
+
+      if (
+        error.code === "ER_ROW_IS_REFERENCED_2" ||
+        error.code === "ER_ROW_IS_REFERENCED"
+      ) {
+        return res.status(409).json({
+          message:
+            "La obra tiene registros relacionados y no puede eliminarse directamente"
+        });
+      }
+
+      return res.status(500).json({
+        message: "No se pudo eliminar la obra"
+      });
+    }
+  }
+);
+
+
 
 
 
