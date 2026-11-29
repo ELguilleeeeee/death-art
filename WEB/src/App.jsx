@@ -19,6 +19,8 @@ import PanelEventos from "./pages/PanelEventos";
 import DashboardAdmin from "./pages/admin/DashboardAdmin";
 import MisObras from "./pages/MisObras";
 
+import MensajesUsuario from "./pages/MensajesUsuario";
+
 import ProtectedRoute from "./components/ProtectedRoute";
 
 function App() {
@@ -35,6 +37,10 @@ function App() {
           path="/"
           element={<Login />}
         />
+        <Route
+  path="/mensajes-usuario"
+  element={<MensajesUsuario />}
+/>
 
         <Route
           path="/login"

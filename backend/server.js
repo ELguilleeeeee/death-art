@@ -2458,7 +2458,150 @@ app.delete(
 );
 
 
-//PERFIL artista
+//mensajes usuario
+
+/* ==========================================
+   USUARIO - MENSAJES CON ARTISTAS
+========================================== */
+
+// Obtener artistas con los que el usuario puede conversar
+app.get(
+  "/usuario/artistas",
+  autenticar,
+  permitirRoles("usuario"),
+  async (req, res) => {
+    try {
+      const artistas = await consulta(`
+        SELECT id, nombre, foto
+        FROM usuarios
+        WHERE tipo = 'artista'
+          AND estado = 'aprobado'
+        ORDER BY nombre ASC, id ASC
+      `);
+
+      res.set("Cache-Control", "no-store");
+      return res.json(artistas);
+
+    } catch (error) {
+      console.error("Error consultando artistas:", error);
+      return res.status(500).json({
+        message: "No se pudieron consultar los artistas"
+      });
+    }
+  }
+);
+
+
+// Obtener todos mis mensajes y respuestas
+app.get(
+  "/usuario/mensajes",
+  autenticar,
+  permitirRoles("usuario"),
+  async (req, res) => {
+    try {
+      const usuarioId = Number(req.usuario.id);
+
+      const mensajes = await consulta(
+        `SELECT
+           m.id,
+           m.remitente_id,
+           m.receptor_id,
+           m.mensaje,
+           m.fecha_envio,
+           CASE
+             WHEN m.remitente_id = ?
+             THEN m.receptor_id
+             ELSE m.remitente_id
+           END AS contacto_id
+         FROM mensajes m
+         WHERE m.remitente_id = ?
+            OR m.receptor_id = ?
+         ORDER BY m.fecha_envio ASC, m.id ASC`,
+        [usuarioId, usuarioId, usuarioId]
+      );
+
+      res.set("Cache-Control", "no-store");
+      return res.json(mensajes);
+
+    } catch (error) {
+      console.error("Error consultando mensajes:", error);
+      return res.status(500).json({
+        message: "No se pudieron consultar tus mensajes"
+      });
+    }
+  }
+);
+
+
+// Enviar un mensaje a un artista aprobado
+app.post(
+  "/usuario/mensajes",
+  validarOrigen,
+  autenticar,
+  permitirRoles("usuario"),
+  async (req, res) => {
+    try {
+      const usuarioId = Number(req.usuario.id);
+      const artistaId = Number(req.body?.artista_id);
+      const mensaje = req.body?.mensaje;
+
+      if (
+        !Number.isSafeInteger(artistaId) ||
+        artistaId <= 0 ||
+        artistaId === usuarioId
+      ) {
+        return res.status(400).json({
+          message: "Artista inválido"
+        });
+      }
+
+      if (
+        typeof mensaje !== "string" ||
+        !mensaje.trim() ||
+        mensaje.trim().length > 2000
+      ) {
+        return res.status(400).json({
+          message: "El mensaje debe tener entre 1 y 2000 caracteres"
+        });
+      }
+
+      const artistas = await consulta(
+        `SELECT id
+         FROM usuarios
+         WHERE id = ?
+           AND tipo = 'artista'
+           AND estado = 'aprobado'
+         LIMIT 1`,
+        [artistaId]
+      );
+
+      if (artistas.length === 0) {
+        return res.status(404).json({
+          message: "El artista no está disponible"
+        });
+      }
+
+      const resultado = await consulta(
+        `INSERT INTO mensajes
+           (remitente_id, receptor_id, mensaje)
+         VALUES (?, ?, ?)`,
+        [usuarioId, artistaId, mensaje.trim()]
+      );
+
+      return res.status(201).json({
+        message: "Mensaje enviado correctamente",
+        id: resultado.insertId
+      });
+
+    } catch (error) {
+      console.error("Error enviando mensaje:", error);
+      return res.status(500).json({
+        message: "No se pudo enviar el mensaje"
+      });
+    }
+  }
+);
+
 
 
 
