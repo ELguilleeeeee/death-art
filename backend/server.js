@@ -1217,6 +1217,143 @@ app.post(
   }
 );
 
+
+/* ==========================================
+   ARTISTA - MENSAJES PRIVADOS
+========================================== */
+
+// Obtener las conversaciones del artista autenticado
+app.get(
+  "/mensajes/mios",
+  autenticar,
+  permitirRoles("artista"),
+  async (req, res) => {
+    try {
+      const miId = Number(req.usuario.id);
+
+      const mensajes = await consulta(
+        `SELECT
+           m.id,
+           m.remitente_id,
+           m.receptor_id,
+           m.mensaje,
+           m.fecha_envio,
+           CASE
+             WHEN m.remitente_id = ?
+             THEN m.receptor_id
+             ELSE m.remitente_id
+           END AS contacto_id,
+           u.nombre AS contacto_nombre
+         FROM mensajes m
+         INNER JOIN usuarios u
+           ON u.id = CASE
+             WHEN m.remitente_id = ?
+             THEN m.receptor_id
+             ELSE m.remitente_id
+           END
+         WHERE m.remitente_id = ?
+            OR m.receptor_id = ?
+         ORDER BY m.fecha_envio ASC, m.id ASC`,
+        [miId, miId, miId, miId]
+      );
+
+      res.set("Cache-Control", "no-store");
+      return res.json(mensajes);
+
+    } catch (error) {
+      console.error("Error al obtener mensajes:", error);
+
+      return res.status(500).json({
+        message: "No se pudieron consultar los mensajes"
+      });
+    }
+  }
+);
+
+
+// Responder a una conversación existente
+app.post(
+  "/mensajes/responder",
+  validarOrigen,
+  autenticar,
+  permitirRoles("artista"),
+  async (req, res) => {
+    try {
+      const remitenteId = Number(req.usuario.id);
+      const receptorId = Number(req.body?.receptor_id);
+      const mensaje = req.body?.mensaje;
+
+      if (
+        !Number.isSafeInteger(receptorId) ||
+        receptorId <= 0 ||
+        receptorId === remitenteId
+      ) {
+        return res.status(400).json({
+          message: "Destinatario inválido"
+        });
+      }
+
+      if (
+        typeof mensaje !== "string" ||
+        !mensaje.trim() ||
+        mensaje.trim().length > 2000
+      ) {
+        return res.status(400).json({
+          message: "El mensaje debe tener entre 1 y 2000 caracteres"
+        });
+      }
+
+      // El artista solamente puede responder
+      // a conversaciones en las que ya participa.
+      const conversacion = await consulta(
+        `SELECT id
+         FROM mensajes
+         WHERE
+           (remitente_id = ? AND receptor_id = ?)
+           OR
+           (remitente_id = ? AND receptor_id = ?)
+         LIMIT 1`,
+        [
+          remitenteId,
+          receptorId,
+          receptorId,
+          remitenteId
+        ]
+      );
+
+      if (conversacion.length === 0) {
+        return res.status(403).json({
+          message: "No existe una conversación con este usuario"
+        });
+      }
+
+      const resultado = await consulta(
+        `INSERT INTO mensajes
+          (remitente_id, receptor_id, mensaje)
+         VALUES (?, ?, ?)`,
+        [
+          remitenteId,
+          receptorId,
+          mensaje.trim()
+        ]
+      );
+
+      return res.status(201).json({
+        message: "Respuesta enviada correctamente",
+        id: resultado.insertId
+      });
+
+    } catch (error) {
+      console.error("Error al responder mensaje:", error);
+
+      return res.status(500).json({
+        message: "No se pudo enviar la respuesta"
+      });
+    }
+  }
+);
+
+
 app.post("/mensajes", (req, res) => {
 
   const {
